@@ -49,7 +49,7 @@ protected:
     
         auto x = obj->blocked.last(); while( x!=nullptr ){
         if ( time>=x->data.first ){ return x->next; }
-             x = x->prev; 
+             x = x->prev;
         }
 
     return obj->blocked.first(); }
@@ -57,18 +57,17 @@ protected:
     /*─······································································─*/
 
     inline int blocked_queue_next() const {
-        auto stamp = process::now();
         
-        do{ auto x = obj->blocked.first(); 
-        if( x == nullptr ) /*---*/ { return -1; }
-        if( x->data.first > stamp ){ return -1; }
+        auto t = process::now();
+        auto x = obj->blocked.first(); 
 
-        if( x->data.first < stamp ){
-            obj->normal .unshift( x->data.second ); 
-            obj->blocked.erase  ( x );
-        } else { break; }} while(1); return 1;
-
-    }
+        if( x == nullptr )/**/{ return -1; }
+        if( x->data.first> t ){ return -1; } else {
+            obj->normal .push ( x->data.second ); 
+            obj->blocked.erase( x );
+        }
+        
+    return 1; }
 
     /*─······································································─*/
 
@@ -79,16 +78,17 @@ protected:
 
         auto x = obj->normal.get(); 
         auto y = obj->queue .as (x->data);
-        auto o = obj->normal.get()->prev ? 1 : -1;
+        auto o = obj->normal.get()->next ? 1 : -1;
+        
+        if( y->data.second->flag & TASK_STATE::USED   ){ 
+            obj->normal.next ( ); 
+        return 0; }
         
         if( y->data.second->flag & TASK_STATE::CLOSED ){ 
+            obj->normal.next ( );
             obj->normal.erase(x);
             obj->queue .erase(y); 
         return 1; } 
-
-        if( y->data.second->flag & TASK_STATE::USED   ){ 
-            obj->normal.prev(); 
-        return 0; }
 
         y->data.second->flag |= TASK_STATE::USED;
 
@@ -107,7 +107,7 @@ protected:
             break; GOT1:;
 
                 y->data.second->flag &=~ TASK_STATE::USED; 
-                obj->normal.prev();
+                obj->normal.next();
 
             break; GOT2:;
 
@@ -117,16 +117,15 @@ protected:
 
                 y->data.second->flag &=~ TASK_STATE::USED;  
 
-                uchar_64 max__time =    (uchar_32) -1;
-                uchar_64 wake_time = min( d+process::now(), max__time );
-                auto z = obj->blocked.as( get_nearest_timeout( wake_time ) );
+                auto t = process::now() + min( d, uchar_64(uchar_32(-1)) );
+                auto z = obj->blocked.as( get_nearest_timeout(t) );
                 
-                obj->blocked.insert( z, NODE_TASK( { wake_time, y } ));
+                obj->blocked.insert( z, NODE_TASK({ t, y }) );
                 obj->normal .erase ( x ); 
 
             } while(0); break; GOT4:;
 
-        } while(0); return -1; })() >= 0 ){ /* unused */ }
+        } while(0); return -1; })() >= 0 ){ /*unused*/ }
                     return  o; 
         } while(0); return -1;
 
@@ -152,19 +151,18 @@ public: loop_t() noexcept : obj( 0UL ) {}
         if(!obj->normal .empty() ){ return 0; }
         if( obj->blocked.empty() ){ return 0; }
 
-        auto lmt = type::cast<uchar_64>((uchar_32)-1);
-        auto raw = obj->blocked.first()->data.first;
         auto now = process::now();
-        auto out = raw - now;
+        auto raw = obj->blocked.first()->data.first;
+        auto out = min( uchar_64(uchar_32(-1)), raw-now );
 
-        return raw>now ? out>lmt ? lmt : out : 0;
+        return raw > now ? out : 0;
         
     }
 
     /*─······································································─*/
 
     ulong size() const noexcept { return obj->queue.size  (); }
-    
+
     bool empty() const noexcept { return obj->queue.empty (); }
 
     /*─······································································─*/
@@ -188,10 +186,10 @@ public: loop_t() noexcept : obj( 0UL ) {}
 
         function_t<int,V...> clb ( cb );
 
-        obj->queue .push   ({[=](){ return clb(args...); }, tsk });
-        obj->normal.unshift( obj->queue.last() ); 
+        obj->queue .push({[=](){ return clb(args...); }, tsk });
+        obj->normal.push( obj->queue.last() ); 
 
-        tsk->auth = encoder::pac::atob( (uchar_64) obj->queue.first(), (uchar_64) &obj );
+        tsk->auth = encoder::pac::atob( (uchar_64) obj->queue.last(), (uchar_64) &obj );
         tsk->flag = TASK_STATE::OPEN  ;
 
     return tsk; }
@@ -249,10 +247,10 @@ public: loop_t() noexcept : obj( 0UL ) {}
         if( obj->queue.get()==nullptr ){ return -1; }
 
         auto x = obj->queue.get();
-        auto o = obj->queue.get()->prev ? 1 : -1;
+        auto o = obj->queue.get()->next ? 1 : -1;
         
         if( x->data.second->flag & TASK_STATE::USED   ){ 
-            obj->queue.prev(); 
+            obj->queue.next ( ); 
         return 0; }
         
         if( x->data.second->flag & TASK_STATE::CLOSED ){ 
@@ -272,7 +270,7 @@ public: loop_t() noexcept : obj( 0UL ) {}
             break; GOT1:;
 
                 x->data.second->flag &=~ TASK_STATE::USED; 
-                obj->queue.prev();
+                obj->queue.next();
 
             break; GOT2:;
 
@@ -280,7 +278,7 @@ public: loop_t() noexcept : obj( 0UL ) {}
 
             break; GOT3:;
 
-        } while(0); return -1; })() >= 0 ){ /* unused */ }
+        } while(0); return -1; })() >= 0 ){ /*unused*/ }
                     return  o; 
         } while(0); return -1;
 
@@ -293,9 +291,9 @@ public: loop_t() noexcept : obj( 0UL ) {}
     ptr_t<task_t> tsk( 0UL, task_t() ); 
 
         function_t<int,V...> clb ( cb );
-        obj->queue.unshift({[=](){ return clb(args...); }, tsk });
+        obj->queue.push({[=](){ return clb(args...); }, tsk });
 
-        tsk->auth = encoder::pac::atob( (uchar_64) obj->queue.first(), (uchar_64) &obj );
+        tsk->auth = encoder::pac::atob( (uchar_64) obj->queue.last(), (uchar_64) &obj );
         tsk->flag = TASK_STATE::OPEN  ;
 
     return tsk; }

@@ -51,8 +51,8 @@
 #define NODEPP_SCHEDULER_IOURING 4
 #define NODEPP_SCHEDULER_IOCP    3
 #define NODEPP_SCHEDULER_KQUEUE  2 
-#define NODEPP_SCHEDULER_LITE    1
-#define NODEPP_SCHEDULER_EPOLL   0
+#define NODEPP_SCHEDULER_EPOLL   1
+#define NODEPP_SCHEDULER_LITE    0
 
 /*────────────────────────────────────────────────────────────────────────────*/
 
@@ -154,11 +154,11 @@ static bool& NODEPP_SHTDWN /**/ (){ /*--------*/ static bool out=false; return o
 #define NODEPP_MAX_PATH_SIZE    256
 #define NODEPP_MAX_SOCKET       10
 #define NODEPP_MAX_BATCH_SIZE   8
-#define NODEPP_HASH_TABLE_SIZE  (uchar_8) -1
-#define NODEPP_ARCH_SIZE        sizeof(void*)*8
 #define NODEPP_MAX_SSO_SIZE     8
 #define NODEPP_CHUNK_SIZE       512
 #define NODEPP_UNBFF_SIZE       256
+#define NODEPP_HASH_TABLE_SIZE  (uchar_8) -1
+#define NODEPP_ARCH_SIZE        sizeof(void*)*8
 
 /*────────────────────────────────────────────────────────────────────────────*/
 
